@@ -20,6 +20,17 @@ else
     exit
 fi
 
+# Vérification de la présence du fichier sshd_config
+
+test -f /etc/ssh/sshd_config
+
+if [ $? -eq 0 ];
+then
+    echo "Le fichier sshd_config est bien présent."
+else
+    echo "Vous n'avez pas de fichier sshd_config sur votre machine ! Vérifier dans le répertoire /etc/ssh/"
+fi
+
 # Vérification de la présence de sed
 
 dpkg -s sed &> /dev/null
@@ -28,7 +39,7 @@ if [ $? -eq 0 ]; then
     echo "Le packet sed est installé !"
 else
     echo "Le packet sed n'est pas installé !"
-    read -p "Voulez vous installer le packet sed ? Cela est  essentiel pour continuer la configuration (Y/n) " CHOIX
+    read -p "Voulez vous installer le packet sed ? Cela est essentiel pour continuer la configuration (Y/n) " CHOIX
 
     while [ ! -z $CHOIX ] && [[ ! $CHOIX =~ ^[yYnN]$ ]]; do
         read -p "Voulez vous installer le packet sed ? (Y/n) " CHOIX
@@ -36,6 +47,7 @@ else
 
     if [ -z $CHOIX ] || [ $CHOIX == y ] || [ $CHOIX == Y ]
     then
+        sudo apt update
         apt install sed -y
     else
         echo "Programme stoppé : Impossible de configurer ssh automatiquement sans sed."
@@ -93,7 +105,6 @@ done
 if [ -z $CONNEXION_TIME ] || [ $CONNEXION_TIME == y ] || [ $CONNEXION_TIME == Y ]; then
     read -p "Entrez le temps de connexion autorisé pour les utilisateurs en secondes que vous voulez configurer pour l'accès au serveur SSH : " TIME_SECOND
     echo "Changement du pour le port" $TIME_SECOND
-    #LoginGraceTime 2m
     sed -i -E "s/LoginGraceTime [0-9]*m?/LoginGraceTime $TIME_SECOND/" /etc/ssh/sshd_config
     sed -i -E "s/^#LoginGraceTime [0-9]*m?/LoginGraceTime $TIME_SECOND/" /etc/ssh/sshd_config
 else
@@ -115,7 +126,7 @@ done
 if [ -z $ROOT_ACCESS ] || [ $ROOT_ACCESS == y ] || [ $ROOT_ACCESS == Y ]; then
     echo "Tois options s'offre à vous :"
     echo "1 - Plus d'accès root à distance"
-    echo "2 - laisser totalement l'accès à distance"
+    echo "2 - laisser totalement l'accès root à distance"
     echo "3 - laisser l'accès root uniquement par clé"
     read -p "Quel options souhaitez vous ? " CHOIX_ROOT_ACCESS
 
@@ -146,6 +157,116 @@ if [ -z $ROOT_ACCESS ] || [ $ROOT_ACCESS == y ] || [ $ROOT_ACCESS == Y ]; then
 else
     sed -i "s/^#PermitRootLogin prohibit-password/PermitRootLogin prohibit-password/g" /etc/ssh/sshd_config
     echo "L'option de connexion SSH depuis le compte root reste par défaut par la connexion par clée uniquement, ou par la méthode dont vous l'avez configuré précedement."
+fi
+
+echo ""
+
+#StrictModes yes
+
+read -p "Est-ce que vous souhaitez activer le modes sctrict de SSH ? (Y/n) " STRICT_MODES
+
+while [ ! -z $STRICT_MODES ] && [[ ! $STRICT_MODES =~ ^[yYnN]$ ]]; do
+    read -p "Est-ce que vous souhaitez activer le modes sctrict de SSH ? (Y/n) " STRICT_MODES
+done
+
+if [ -z $STRICT_MODES ] || [ $STRICT_MODES == y ] || [ $STRICT_MODES == Y ]
+then
+    sed -i 's/^#StrictModes .*/StrictModes yes/g' /etc/ssh/sshd_config
+    sed -i 's/^StrictModes .*/StrictModes yes/g' /etc/ssh/sshd_config
+else
+    sed -i 's/^#StrictModes .*/StrictModes no/g' /etc/ssh/sshd_config
+    echo "Votre choix est resté par défaut si vous l'aviez configuré, sinon il à été déactivé."
+fi
+
+echo ""
+
+#MaxAuthTries
+
+read -p "Est-ce que vous voulez modifier le nombre d'essaie de connexion autorisé (par défaut 6) ? (Y/n) " MaxAuthTries
+
+while [ ! -z $MaxAuthTries ] && [[ ! $MaxAuthTries =~ ^[yYnN]$ ]]
+do
+    read -p "Est-ce que vous voulez modifier le nombre d'essaie de connexion autorisé (par défaut 6) ? (Y/n) " MaxAuthTries
+done
+
+if [ -z $MaxAuthTries ] || [ $MaxAuthTries == y ] || [ $MaxAuthTries == Y ]
+then
+    read -p "Combien de tentative de connexion voulez vous autoriser ? " NOMBRE_MAX_CONNEXION
+
+    while [[ ! $NOMBRE_MAX_CONNEXION =~ ^[1-9]$ ]]
+    do
+        read -p "Combien de tentative de connexion voulez vous autoriser ? " NOMBRE_MAX_CONNEXION
+    done
+
+    sed -i "s/MaxAuthTries .*/MaxAuthTries $NOMBRE_MAX_CONNEXION/" /etc/ssh/sshd_config
+    sed -i "s/^#MaxAuthTries .*/MaxAuthTries $NOMBRE_MAX_CONNEXION/" /etc/ssh/sshd_config
+else
+    sed -i 's/^#MaxAuthTries .*/MaxAuthTries 6/g' /etc/ssh/sshd_config
+    echo "Votre choix est resté par défaut si vous l'aviez configuré, sinon il est résté à 6 tentatives."
+fi
+
+echo ""
+
+#MaxSessions
+
+read -p "Est-ce que vous voulez modifier le nombre maximum de session SSH ? (Y/n) " MaxSessions
+
+while [ ! -z $MaxSessions ] && [[ ! $MaxSessions =~ ^[yYnN]$ ]]
+do
+    read -p "Est-ce que vous voulez modifier le nombre maximum de session SSH ? (Y/n) " MaxSessions
+done
+
+if [ -z $MaxSessions ] || [ $MaxSessions == y ] || [ $MaxSessions == Y ]
+then
+    read -p "Combien de sessions voulez vous autorisez ? " NOMBRE_MAX_SESSIONS
+
+    sed -i "s/MaxSessions .*/MaxSessions $NOMBRE_MAX_SESSIONS/" /etc/ssh/sshd_config
+    sed -i "s/^#MaxSessions .*/MaxSessions $NOMBRE_MAX_SESSIONS/" /etc/ssh/sshd_config
+    echo "Le nombre de session maximim à été configuré à $NOMBRE_MAX_SESSIONS session(s)"
+else
+    sed -i "s/^#MaxSessions .*/MaxSessions 10/" /etc/ssh/sshd_config
+    echo "Le nombre de session possible reste par défaut à 10 ou sur le nombre que vous l'avez configuré parcédement."
+fi
+
+echo ""
+
+# PasswordAuthentication
+
+read -p "Est-ce que vous voulez modifier les paramètres d'authentification par mot de passe ? (Y/n) " Authmdp
+
+while [ ! -z $Authmdp ] && [[ ! $Authmdp =~ ^[yYnN]$ ]]
+do
+    read -p "Est-ce que vous voulez modifier les paramètres d'authentification par mot de passe ? (Y/n) " Authmdp
+done
+
+if [ -z $Authmdp ] || [ $Authmdp == y ] || [ $Authmdp == Y ]
+then
+    echo "ATTENTION : cette option peut vous bloquer votre accès à distance à votre serveur SSH si vous n'avez pas de clé pour y accéder ! Vérifier bien que vous avez une clé pour vous connecter. C'est la seul options une fois la connexion par mots de passe déactivé."
+    read -p "Avez vous une clé SSH qui vous permet de vous connecter à votre machine ? (Y/n) " CLE_SSH_VALIDATION
+
+    while [ ! -z $CLE_SSH_VALIDATION ] && [[ ! $CLE_SSH_VALIDATION =~ ^[yYnN]$ ]]
+    do
+         read -p "Avez vous une clé SSH qui vous permet de vous connecter à votre machine ? " CLE_SSH_VALIDATION
+    done
+
+
+    if [ -z $CLE_SSH_VALIDATION ] || [ $CLE_SSH_VALIDATION == y ] || [ $CLE_SSH_VALIDATION == Y ]
+    then
+        sed -i "s/#PasswordAuthentication .*/PasswordAuthentication yes/" /etc/ssh/sshd_config
+        sed -i "s/PasswordAuthentication .*/PasswordAuthentication yes/" /etc/ssh/sshd_config
+    else
+        echo "Créer une clé SSH."
+        echo ""
+        echo "Manuelle pour créer une clé SSH : "
+        echo "Créer d'abord une clé avec la commande : ssh-keygen"
+        echo "Cette commande à beaucoup d'options nottament pour séléctionner différants algorithmes et bien d'autres. Pour avoir plus d'informations, entrez la commande suivantes : man ssh-keygen"
+        echo "Après avoir créer votre clé, vous pouvez l'envoyé au serveur avec la commande : ssh-copy-id"
+        echo "Si vous voulez plus d'informations sur cette commande, entrez la commande : man ssh-copy-id"
+        exit
+    fi
+else
+    sed -i "s/^#PasswordAuthentication yes/PasswordAuthentication no/" /etc/ssh/sshd_config
+    echo "Le choix d'authentification n'a pas été modifié."
 fi
 
 echo ""
