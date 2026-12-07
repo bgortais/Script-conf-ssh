@@ -66,7 +66,7 @@ done
 if [ -z $PORT ] || [ $PORT == y ] || [ $PORT == Y ]
 then
     read -p "Donner le nouveau port que vous voulez : " PORT_NUMBER
-    echo "Changement du pour le port " $PORT_NUMBER
+    echo "Changement du port pour le n°" $PORT_NUMBER
     sed -i "s/^#Port [0-9]*/Port $PORT_NUMBER/" /etc/ssh/sshd_config
     sed -i "s/Port [0-9]*/Port $PORT_NUMBER/" /etc/ssh/sshd_config
 else
@@ -200,6 +200,7 @@ then
 
     sed -i "s/MaxAuthTries .*/MaxAuthTries $NOMBRE_MAX_CONNEXION/" /etc/ssh/sshd_config
     sed -i "s/^#MaxAuthTries .*/MaxAuthTries $NOMBRE_MAX_CONNEXION/" /etc/ssh/sshd_config
+    echo "Le nombre maximum de tentative de connexion à été modifié à" $NOMBRE_MAX_CONNEXION
 else
     sed -i 's/^#MaxAuthTries .*/MaxAuthTries 6/g' /etc/ssh/sshd_config
     echo "Votre choix est resté par défaut si vous l'aviez configuré, sinon il est résté à 6 tentatives."
@@ -265,7 +266,27 @@ then
         exit
     fi
 else
-    sed -i "s/^#PasswordAuthentication yes/PasswordAuthentication no/" /etc/ssh/sshd_config
+    sed -i "s/#PasswordAuthentication yes/PasswordAuthentication yes/" /etc/ssh/sshd_config
+    echo "Le choix d'authentification n'a pas été modifié."
+fi
+
+echo ""
+
+#PermitEmptyPasswords
+echo "ATTENTION : autoriser l'accès par mot de passe vide représente un risque de sécurité majeur si le site est acessible depuis internet ! "
+read -p "Est-ce que vous souhaitez authoriser l'accès distant pour les utilisateur avec les mots de passe vide ? (Y/n) " PermitEmptyPasswords
+
+while [ ! -z $PermitEmptyPasswords ] && [[ ! $PermitEmptyPasswords =~ ^[yYnN]$ ]]
+do
+    read -p "Est-ce que vous souhaitez authoriser l'accès distant pour les utilisateur avec les mots de passe vide ? (Y/n) " PermitEmptyPasswords
+done
+
+if [ -z $PermitEmptyPasswords ] || [ $PermitEmptyPasswords == y ] || [ $PermitEmptyPasswords == Y ]
+then
+    sed -i "s/#PermitEmptyPasswords .*/PermitEmptyPasswords yes/" /etc/ssh/sshd_config
+    sed -i "s/PermitEmptyPasswords .*/PermitEmptyPasswords yes/" /etc/ssh/sshd_config
+else
+    sed -i "s/^#PermitEmptyPasswords no/PermitEmptyPasswords no/" /etc/ssh/sshd_config
     echo "Le choix d'authentification n'a pas été modifié."
 fi
 
