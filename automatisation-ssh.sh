@@ -273,6 +273,7 @@ fi
 echo ""
 
 #PermitEmptyPasswords
+
 echo "ATTENTION : autoriser l'accès par mot de passe vide représente un risque de sécurité majeur si le site est acessible depuis internet ! "
 read -p "Est-ce que vous souhaitez authoriser l'accès distant pour les utilisateur avec les mots de passe vide ? (Y/n) " PermitEmptyPasswords
 
@@ -285,9 +286,11 @@ if [ -z $PermitEmptyPasswords ] || [ $PermitEmptyPasswords == y ] || [ $PermitEm
 then
     sed -i "s/#PermitEmptyPasswords .*/PermitEmptyPasswords yes/" /etc/ssh/sshd_config
     sed -i "s/PermitEmptyPasswords .*/PermitEmptyPasswords yes/" /etc/ssh/sshd_config
+    echo "Le choix d'authentification par mot de passe vide à été à été activé."
 else
-    sed -i "s/^#PermitEmptyPasswords no/PermitEmptyPasswords no/" /etc/ssh/sshd_config
-    echo "Le choix d'authentification n'a pas été modifié."
+    sed -i "s/^#PermitEmptyPasswords .*/PermitEmptyPasswords no/" /etc/ssh/sshd_config
+    sed -i "s/^PermitEmptyPasswords .*/PermitEmptyPasswords no/" /etc/ssh/sshd_config
+    echo "Le choix d'authentification par mot de passe vide à été à été déactivé."
 fi
 
 echo ""
