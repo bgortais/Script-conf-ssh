@@ -104,7 +104,7 @@ done
 
 if [ -z $CONNEXION_TIME ] || [ $CONNEXION_TIME == y ] || [ $CONNEXION_TIME == Y ]; then
     read -p "Entrez le temps de connexion autorisé pour les utilisateurs en secondes que vous voulez configurer pour l'accès au serveur SSH : " TIME_SECOND
-    echo "Changement du pour le port" $TIME_SECOND
+    echo "Le temps de connexion que vous avez entré est de" $TIME_SECOND "secondes."
     sed -i -E "s/LoginGraceTime [0-9]*m?/LoginGraceTime $TIME_SECOND/" /etc/ssh/sshd_config
     sed -i -E "s/^#LoginGraceTime [0-9]*m?/LoginGraceTime $TIME_SECOND/" /etc/ssh/sshd_config
 else
@@ -124,6 +124,7 @@ while [ ! -z $ROOT_ACCESS ] && [[ ! $ROOT_ACCESS =~ ^[yYnN]$ ]]; do
 done
 
 if [ -z $ROOT_ACCESS ] || [ $ROOT_ACCESS == y ] || [ $ROOT_ACCESS == Y ]; then
+    echo ""
     echo "Tois options s'offre à vous :"
     echo "1 - Plus d'accès root à distance"
     echo "2 - laisser totalement l'accès root à distance"
@@ -142,14 +143,17 @@ if [ -z $ROOT_ACCESS ] || [ $ROOT_ACCESS == y ] || [ $ROOT_ACCESS == Y ]; then
     if [ $CHOIX_ROOT_ACCESS == '1' ]; then
         sed -i '/"/! s/^#PermitRootLogin .*/PermitRootLogin no/g' /etc/ssh/sshd_config
         sed -i '/"/! s/^PermitRootLogin .*/PermitRootLogin no/g' /etc/ssh/sshd_config
+        echo "La connexion SSH à été déactivé pour l'utilisateur root."
     elif [ $CHOIX_ROOT_ACCESS == '2' ]
     then
         sed -i '/"/! s/^#PermitRootLogin .*/PermitRootLogin yes/g' /etc/ssh/sshd_config
         sed -i '/"/! s/^PermitRootLogin .*/PermitRootLogin yes/g' /etc/ssh/sshd_config
+        echo "La connexion SSH à été activé pour l'utilisateur root."
     elif [ $CHOIX_ROOT_ACCESS == '3' ]
     then
         sed -i '/"/! s/^#PermitRootLogin .*/PermitRootLogin prohibit-password/g' /etc/ssh/sshd_config
         sed -i '/"/! s/^PermitRootLogin .*/PermitRootLogin prohibit-password/g' /etc/ssh/sshd_config
+        echo "La connexion SSH de l'utilisateur root à été configuré sur : uniquement par clé."
     else
         sed -i "s/^#PermitRootLogin prohibit-password/PermitRootLogin prohibit-password/g" /etc/ssh/sshd_config
         echo "L'option de connexion SSH depuis le compte root reste par défaut par la connexion par clée uniquement, ou par la méthode dont vous l'avez configuré précedement."
@@ -173,6 +177,7 @@ if [ -z $STRICT_MODES ] || [ $STRICT_MODES == y ] || [ $STRICT_MODES == Y ]
 then
     sed -i 's/^#StrictModes .*/StrictModes yes/g' /etc/ssh/sshd_config
     sed -i 's/^StrictModes .*/StrictModes yes/g' /etc/ssh/sshd_config
+    echo "Le mode SSH strict à été activé."
 else
     sed -i 's/^#StrictModes .*/StrictModes no/g' /etc/ssh/sshd_config
     echo "Votre choix est resté par défaut si vous l'aviez configuré, sinon il à été déactivé."
@@ -233,28 +238,41 @@ echo ""
 
 # PasswordAuthentication
 
-read -p "Est-ce que vous voulez modifier les paramètres d'authentification par mot de passe ? (Y/n) " Authmdp
+read -p "Est-ce que vous souhaitez modifier les paramètres d'authentification par mot de passe ? (Y/n) " Authmdp
 
 while [ ! -z $Authmdp ] && [[ ! $Authmdp =~ ^[yYnN]$ ]]
 do
-    read -p "Est-ce que vous voulez modifier les paramètres d'authentification par mot de passe ? (Y/n) " Authmdp
+    read -p "Est-ce que vous souhaitez modifier les paramètres d'authentification par mot de passe ? (Y/n) " Authmdp
 done
 
 if [ -z $Authmdp ] || [ $Authmdp == y ] || [ $Authmdp == Y ]
 then
     echo "ATTENTION : cette option peut vous bloquer votre accès à distance à votre serveur SSH si vous n'avez pas de clé pour y accéder ! Vérifier bien que vous avez une clé pour vous connecter. C'est la seul options une fois la connexion par mots de passe déactivé."
-    read -p "Avez vous une clé SSH qui vous permet de vous connecter à votre machine ? (Y/n) " CLE_SSH_VALIDATION
+    read -p "Avez vous une clé SSH qui vous permet de vous connecter à votre machine ? (y/N) " CLE_SSH_VALIDATION
 
     while [ ! -z $CLE_SSH_VALIDATION ] && [[ ! $CLE_SSH_VALIDATION =~ ^[yYnN]$ ]]
     do
-         read -p "Avez vous une clé SSH qui vous permet de vous connecter à votre machine ? " CLE_SSH_VALIDATION
+         read -p "Avez vous une clé SSH qui vous permet de vous connecter à votre machine ? (y/N) " CLE_SSH_VALIDATION
     done
 
-
-    if [ -z $CLE_SSH_VALIDATION ] || [ $CLE_SSH_VALIDATION == y ] || [ $CLE_SSH_VALIDATION == Y ]
+    if [ ! -z $CLE_SSH_VALIDATION ] && { [ $CLE_SSH_VALIDATION == y ] || [ $CLE_SSH_VALIDATION == Y ]; }
     then
-        sed -i "s/#PasswordAuthentication .*/PasswordAuthentication yes/" /etc/ssh/sshd_config
-        sed -i "s/PasswordAuthentication .*/PasswordAuthentication yes/" /etc/ssh/sshd_config
+        read -p "Est-ce que vous souhaitez déactiver l'authentification par mots de passe ? (Y/n) " PasswordAuthentication
+
+        while [ ! -z $PasswordAuthentication ] && [[ ! $PasswordAuthentication =~ ^[yYnN]$ ]]
+        do
+             read -p "Est-ce que vous souhaitez déactiver l'authentification par mots de passe ? (Y/n) " PasswordAuthentication
+        done
+
+        if [ -z $PasswordAuthentication ] || [ $PasswordAuthentication == y ] || [ $PasswordAuthentication == Y ]
+        then
+            sed -i "s/#PasswordAuthentication .*/PasswordAuthentication no/" /etc/ssh/sshd_config
+            sed -i "s/PasswordAuthentication .*/PasswordAuthentication no/" /etc/ssh/sshd_config
+            echo "L'authentification par mots de passe à été déactivé."
+        else
+            sed -i "s/#PasswordAuthentication no/PasswordAuthentication no/" /etc/ssh/sshd_config
+            echo "L'authentification par mot de passe est valide si il à été configuré ou laissé comme vous l'avez configuré."
+        fi
     else
         echo "Créer une clé SSH."
         echo ""
@@ -267,7 +285,7 @@ then
     fi
 else
     sed -i "s/#PasswordAuthentication yes/PasswordAuthentication yes/" /etc/ssh/sshd_config
-    echo "Le choix d'authentification n'a pas été modifié."
+    echo "Le choix d'authentification par mot de passe vide est activé ou laissé comme vous l'avez configuré."
 fi
 
 echo ""
@@ -275,22 +293,23 @@ echo ""
 #PermitEmptyPasswords
 
 echo "ATTENTION : autoriser l'accès par mot de passe vide représente un risque de sécurité majeur si le site est acessible depuis internet ! "
-read -p "Est-ce que vous souhaitez authoriser l'accès distant pour les utilisateur avec les mots de passe vide ? (Y/n) " PermitEmptyPasswords
+read -p "Est-ce que vous souhaitez déactiver l'accès distant pour les utilisateurs avec les mots de passe vide ? (Y/n) " PermitEmptyPasswords
 
 while [ ! -z $PermitEmptyPasswords ] && [[ ! $PermitEmptyPasswords =~ ^[yYnN]$ ]]
 do
-    read -p "Est-ce que vous souhaitez authoriser l'accès distant pour les utilisateur avec les mots de passe vide ? (Y/n) " PermitEmptyPasswords
+    read -p "Est-ce que vous souhaitez déactiver l'accès distant pour les utilisateurs avec les mots de passe vide ? (Y/n) " PermitEmptyPasswords
 done
 
 if [ -z $PermitEmptyPasswords ] || [ $PermitEmptyPasswords == y ] || [ $PermitEmptyPasswords == Y ]
 then
-    sed -i "s/#PermitEmptyPasswords .*/PermitEmptyPasswords yes/" /etc/ssh/sshd_config
-    sed -i "s/PermitEmptyPasswords .*/PermitEmptyPasswords yes/" /etc/ssh/sshd_config
-    echo "Le choix d'authentification par mot de passe vide à été à été activé."
-else
-    sed -i "s/^#PermitEmptyPasswords .*/PermitEmptyPasswords no/" /etc/ssh/sshd_config
-    sed -i "s/^PermitEmptyPasswords .*/PermitEmptyPasswords no/" /etc/ssh/sshd_config
+    sed -i "s/#PasswordAuthentication .*/PasswordAuthentication yes/" /etc/ssh/sshd_config
+    sed -i "s/PasswordAuthentication .*/PasswordAuthentication yes/" /etc/ssh/sshd_config
     echo "Le choix d'authentification par mot de passe vide à été à été déactivé."
+
+else
+    sed -i "s/#PasswordAuthentication .*/PasswordAuthentication yes/" /etc/ssh/sshd_config
+    sed -i "s/PasswordAuthentication .*/PasswordAuthentication yes/" /etc/ssh/sshd_config
+    echo "L'authentification par mot de passe vide à été à été activé."
 fi
 
 echo ""
