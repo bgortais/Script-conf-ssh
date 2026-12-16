@@ -305,7 +305,6 @@ then
     sed -i "s/#PasswordAuthentication .*/PasswordAuthentication yes/" /etc/ssh/sshd_config
     sed -i "s/PasswordAuthentication .*/PasswordAuthentication yes/" /etc/ssh/sshd_config
     echo "Le choix d'authentification par mot de passe vide à été à été déactivé."
-
 else
     sed -i "s/#PasswordAuthentication .*/PasswordAuthentication yes/" /etc/ssh/sshd_config
     sed -i "s/PasswordAuthentication .*/PasswordAuthentication yes/" /etc/ssh/sshd_config
@@ -313,6 +312,30 @@ else
 fi
 
 echo ""
+
+#AllowAgentForwarding
+
+echo "Déactiver l'option allowAgentForwarding est recommendé. Cela évite l'exposition des clés SSH à des risques de piratage d'agent sur des hôtes intermédiaire."
+read -p "Est-ce que vous souhaitez déactiver l'option allowAgentForwarding ? (Y/n) " AllowAgentForwarding
+
+while [ -z $AllowAgentForwarding ] && [[ ! $AllowAgentForwarding =~ ^[yYnN]$ ]]
+do
+    read -p "Est-ce que vous souhaitez déactiver l'option allowAgentForwarding ? (Y/n) " AllowAgentForwarding
+done
+
+if [ -z $AllowAgentForwarding ] || [ $AllowAgentForwarding == y] || [ $AllowAgentForwarding == Y ]
+then
+    sed -i "s/^#AllowAgentForwarding .*/AllowAgentForwarding no/" /etc/ssh/sshd_config
+    sed -i "s/^AllowAgentForwarding .*/AllowAgentForwarding no/" /etc/ssh/sshd_config
+    echo "L'option AllowAgentForwarding à été déactivé."
+else
+    sed -i "s/^#AllowAgentForwarding yes/AllowAgentForwarding yes/" /etc/ssh/sshd_config
+    echo "L'option AllowAgentForwarding reste activé ou sur les paramètres que vous lui avez attribué."
+fi
+
+echo ""
+
+# Redémarrage du service ssh
 
 read -p "Voulez-vous redémarrer le serveur SSH pour appliquer les paramètres modifiés ? (Y/n) " REDEMARRAGE
 
