@@ -95,9 +95,32 @@ fi
 
 echo ""
 
+# Protocol
+
+read -p "Est-ce que vous souhaitez imposer le protocole 2 de SSH pour les connexions à cette machine ? (Y/n) " Protocol
+
+while [ ! -z $Protocol ] && [[ ! $Protocol =~ ^[yYnN]$ ]]
+do
+    read -p "Est-ce que vous souhaitez imposer le protocole 2 de SSH pour les connexions à cette machine ? (Y/n) " Protocol
+done
+
+if [ -z $Protocol ] || [ $Protocol == y ] || [ $Protocol == Y ]; then
+    if ! grep -E 'Protocol[[:space:]]*[0-9]+([.][0-9]+)?' /etc/ssh/sshd_config; then
+        sed -i '/^[[:space:]]*#\?ListenAddress[[:space:]].*[0-9a-fA-F]:[0-9a-fA-F:]*[[:space:]]*$/a\Protocol 2' /etc/ssh/sshd_config
+    else
+        sed -i "s/Protocol .*/Protocol 2/" /etc/ssh/sshd_config
+        sed -i "s/^#Protocol .*/Protocol 2/" /etc/ssh/sshd_config
+    fi
+    echo "Le protocol 2 de SSH est maintenant obligatoire !"
+else
+    echo "Le protocol 2 de SSH n'est pas obligatoire !"
+fi
+
+echo ""
+
 read -p "Est-ce que vous voulez changer le temps de connection autorisé ? (Y/n) " CONNEXION_TIME
 
-while [ ! -z $PORT ] && [[ ! $PORT =~ ^[yYnN]$ ]]
+while [ ! -z $CONNEXION_TIME ] && [[ ! $CONNEXION_TIME =~ ^[yYnN]$ ]]
 do
     read -p "Est-ce que vous voulez changer le temps de connection autorisé ? (Y/n) " CONNEXION_TIME
 done
@@ -331,6 +354,69 @@ then
 else
     sed -i "s/^#AllowAgentForwarding yes/AllowAgentForwarding yes/" /etc/ssh/sshd_config
     echo "L'option AllowAgentForwarding reste activé ou sur les paramètres que vous lui avez attribué."
+fi
+
+echo ""
+
+# AllowTcpForwarding
+
+read -p "Est-ce que vous souhaitez déactiver l'option AllowTcpForwarding (contrôle la capacité des clients à établir des tunnels TCP à travers le serveur) ? (Y/n) " AllowTcpForwarding
+
+while [ -z $AllowTcpForwarding ] && [[ ! $AllowTcpForwarding =~ ^[yYnN]$ ]]
+do
+    read -p "Est-ce que vous souhaitez déactiver l'option AllowTcpForwarding (contrôle la capacité des clients à établir des tunnels TCP à travers le serveur) ? (Y/n) " AllowTcpForwarding
+done
+
+if [ -z $AllowTcpForwarding ] || [ $AllowTcpForwarding == y] || [ $AllowTcpForwarding == Y ]
+then
+    sed -i "s/^#AllowTcpForwarding .*/AllowTcpForwarding no/" /etc/ssh/sshd_config
+    sed -i "s/^AllowTcpForwarding .*/AllowTcpForwarding no/" /etc/ssh/sshd_config
+    echo "L'option AllowTcpForwarding à été déactivé."
+else
+    sed -i "s/^#AllowTcpForwarding yes/AllowTcpForwarding yes/" /etc/ssh/sshd_config
+    echo "L'option AllowTcpForwarding reste activé ou sur les paramètres que vous lui avez attribué."
+fi
+
+echo ""
+
+# X11Forwarding
+
+read -p "Est-ce que vous souhaitez déactiver l'option X11Forwarding, ça évite l'accès par interface graphique au applications à distance (Y/n) " X11Forwarding
+
+while [ -z $X11Forwarding ] && [[ ! $X11Forwarding =~ ^[yYnN]$ ]]
+do
+    read -p "Est-ce que vous souhaitez déactiver l'option X11Forwarding, ça évite l'accès par interface graphique au applications à distance (Y/n) " X11Forwarding
+done
+
+if [ -z $X11Forwarding ] || [ $X11Forwarding == y] || [ $X11Forwarding == Y ]
+then
+    sed -i "s/^#X11Forwarding .*/X11Forwarding no/" /etc/ssh/sshd_config
+    sed -i "s/^X11Forwarding .*/X11Forwarding no/" /etc/ssh/sshd_config
+    echo "L'option X11Forwarding à été déactivé."
+else
+    sed -i "s/^#X11Forwarding yes/X11Forwarding yes/" /etc/ssh/sshd_config
+    echo "L'option X11Forwarding reste activé ou sur les paramètres que vous lui avez attribué."
+fi
+
+echo ""
+
+# TCPKeepAlive
+
+read -p "" TCPKeepAlive
+
+while [ -z $X11Forwarding ] && [[ ! $X11Forwarding =~ ^[yYnN]$ ]]
+do
+    read -p "" TCPKeepAlive
+done
+
+if [ -z $X11Forwarding ] || [ $X11Forwarding == y] || [ $X11Forwarding == Y ]
+then
+    sed -i "s/^#X11Forwarding .*/X11Forwarding no/" /etc/ssh/sshd_config
+    sed -i "s/^X11Forwarding .*/X11Forwarding no/" /etc/ssh/sshd_config
+    echo "L'option X11Forwarding à été déactivé."
+else
+    sed -i "s/^#X11Forwarding yes/X11Forwarding yes/" /etc/ssh/sshd_config
+    echo "L'option X11Forwarding reste activé ou sur les paramètres que vous lui avez attribué."
 fi
 
 echo ""
