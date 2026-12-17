@@ -45,6 +45,10 @@ else
     apt install sed -y
 fi
 
+# Backup du fichier de configuration sshd
+
+cp /etc/ssh/sshd_config /etc/ssh/sshd_config.bak
+
 echo ""
 
 PORT_NUMBER=$(awk '/^Port/ {print $0}' /etc/ssh/sshd_config | grep -Eo "[0-9]+")
@@ -53,118 +57,73 @@ if [ -z $PORT_NUMBER ] || [ $PORT_NUMBER -lt 1000 ] || [ $PORT_NUMBER -gt 65000 
 then
     CHANGE_PORT_NUMBER=$(shuf -i 1000-65000 -n 1)
     echo "Changement du port pour le n°$CHANGE_PORT_NUMBER"
+
+    ss -tlnp | grep ":$CHANGE_PORT_NUMBER"
+    while [ $? == 0 ]
+    do
+        CHANGE_PORT_NUMBER=$(shuf -i 1000-65000 -n 1)
+        ss -tlnp | grep ":$CHANGE_PORT_NUMBER"
+    done
+
     sed -i "s/^#Port [0-9]*/Port $CHANGE_PORT_NUMBER/" /etc/ssh/sshd_config
     sed -i "s/Port [0-9]*/Port $CHANGE_PORT_NUMBER/" /etc/ssh/sshd_config
 else
     echo "Le port n'a pas changé et est égal à $PORT_NUMBER"
 fi
 
-
-
 echo ""
 
-IP_SSH_CONFIG=$(sudo awk '/^ListenAddress/ {print $0}' /etc/ssh/sshd_config | grep -Eo "[0-9]*\.[0-9]*\.[0-9]*\.[0-9]*")
-IP_ADDRESS_MACHINE=$(hostname -I | grep -Eo "[0-9]+.[0-9]+.[0-9]+.[0-9]+" | head -n 1)
+IP_SSH_CONFIG=$(awk '/^ListenAddress/ {print $0}' /etc/ssh/sshd_config | grep -Eo "[0-9]*\.[0-9]*\.[0-9]*\.[0-9]*")
+IP_ADDRESS_MACHINE=$(ip route get 1.1.1.1 | awk '{for(i=1;i<=NF;i++) if($i=="src") print $(i+1)}')
 
 if [ -z $IP_SSH_CONFIG ] || [[ $IP_SSH_CONFIG != $IP_ADDRESS_MACHINE ]]; then
     echo "Changement de l'adresse IP vers : $IP_ADDRESS_MACHINE"
     sed -i "s/^ListenAddress [0-9]*\.[0-9]*\.[0-9]*\.[0-9]*$/ListenAddress $IP_ADDRESS_MACHINE/" /etc/ssh/sshd_config
     sed -i "s/^#ListenAddress [0-9]*\.[0-9]*\.[0-9]*\.[0-9]*$/ListenAddress $IP_ADDRESS_MACHINE/" /etc/ssh/sshd_config
-    sed -i "s/^ListenAddress/ListenAddress $IP_ADDRESS_MACHINE/" /etc/ssh/sshd_config
+    sed -i "s/^ListenAddress$/ListenAddress $IP_ADDRESS_MACHINE/" /etc/ssh/sshd_config
 else
     echo "L'adresse IP utilisé reste la même : $IP_ADDRESS_MACHINE"
 fi
 
-#echo ""
-#
-#read -p 'Est-ce que vous voulez changer le temps de connection autorisé ? (Y/n) " CONNEXION_TIME
-#
-#while [ ! -z $PORT ] && [[ ! $PORT =~ ^[yYnN]$ ]]
-#do
-#    read -p "Est-ce que vous voulez changer le temps de connection autorisé ? (Y/n) ' CONNEXION_TIME
-#done
-#
-#if [ -z $CONNEXION_TIME ] || [ $CONNEXION_TIME == y ] || [ $CONNEXION_TIME == Y ]; then
-#    read -p "Entrez le temps de connexion autorisé pour les utilisateurs en secondes que vous voulez configurer pour l'accès au serveur SSH : " TIME_SECOND
-#    echo "Le temps de connexion que vous avez entré est de" $TIME_SECOND "secondes."
-#    sed -i -E "s/LoginGraceTime [0-9]*m?/LoginGraceTime $TIME_SECOND/" /etc/ssh/sshd_config
-#    sed -i -E "s/^#LoginGraceTime [0-9]*m?/LoginGraceTime $TIME_SECOND/" /etc/ssh/sshd_config
-#else
-#    echo "Le temps de connexion authorisé n'a pas été changé, le temps reste à deux minutes si rien n'a été configuré ou sur l'ancien temps configuré."
-#    sed -i "s/^#ListenAddress 0\.0\.0\.0$/ListenAddress 0.0.0.0/g" /etc/ssh/sshd_config
-#    sed -i -E "s/^#LoginGraceTime [0-9]*m?/LoginGraceTime 2m/" /etc/ssh/sshd_config
-#fi
-#
-#echo ""
-#
-##PermitRootLogin prohibit-password
-#
-#read -p "Est-ce que vous souhaitez modifier les paramètres d'accès root en SSH à distance ? (Y/n) " ROOT_ACCESS
-#
-#while [ ! -z $ROOT_ACCESS ] && [[ ! $ROOT_ACCESS =~ ^[yYnN]$ ]]; do
-#    read -p "Est-ce que vous souhaitez modifier les paramètres d'accès root en SSH à distance ? (Y/n) " ROOT_ACCESS
-#done
-#
-#if [ -z $ROOT_ACCESS ] || [ $ROOT_ACCESS == y ] || [ $ROOT_ACCESS == Y ]; then
-#    echo ""
-#    echo "Tois options s'offre à vous :"
-#    echo "1 - Plus d'accès root à distance"
-#    echo "2 - laisser totalement l'accès root à distance"
-#    echo "3 - laisser l'accès root uniquement par clé"
-#    read -p "Quel options souhaitez vous ? " CHOIX_ROOT_ACCESS
-#
-#    while [[ ! $CHOIX_ROOT_ACCESS =~ ^[123]$ ]]; do
-#	echo ""
-#	echo "Tois options s'offre à vous :"
-#	echo "1 - Plus d'accès root à distance"
-#	echo "2 - laisser totalement l'accès à distance"
-#	echo "3 - laisser l'accès root uniquement par clé"
-#	read -p "Quel options souhaitez vous ? " CHOIX_ROOT_ACCESS
-#    done
-#
-#    if [ $CHOIX_ROOT_ACCESS == '1' ]; then
-#        sed -i '/"/! s/^#PermitRootLogin .*/PermitRootLogin no/g' /etc/ssh/sshd_config
-#        sed -i '/"/! s/^PermitRootLogin .*/PermitRootLogin no/g' /etc/ssh/sshd_config
-#        echo "La connexion SSH à été déactivé pour l'utilisateur root."
-#    elif [ $CHOIX_ROOT_ACCESS == '2' ]
-#    then
-#        sed -i '/"/! s/^#PermitRootLogin .*/PermitRootLogin yes/g' /etc/ssh/sshd_config
-#        sed -i '/"/! s/^PermitRootLogin .*/PermitRootLogin yes/g' /etc/ssh/sshd_config
-#        echo "La connexion SSH à été activé pour l'utilisateur root."
-#    elif [ $CHOIX_ROOT_ACCESS == '3' ]
-#    then
-#        sed -i '/"/! s/^#PermitRootLogin .*/PermitRootLogin prohibit-password/g' /etc/ssh/sshd_config
-#        sed -i '/"/! s/^PermitRootLogin .*/PermitRootLogin prohibit-password/g' /etc/ssh/sshd_config
-#        echo "La connexion SSH de l'utilisateur root à été configuré sur : uniquement par clé."
-#    else
-#        sed -i "s/^#PermitRootLogin prohibit-password/PermitRootLogin prohibit-password/g" /etc/ssh/sshd_config
-#        echo "L'option de connexion SSH depuis le compte root reste par défaut par la connexion par clée uniquement, ou par la méthode dont vous l'avez configuré précedement."
-#    fi
-#else
-#    sed -i "s/^#PermitRootLogin prohibit-password/PermitRootLogin prohibit-password/g" /etc/ssh/sshd_config
-#    echo "L'option de connexion SSH depuis le compte root reste par défaut par la connexion par clée uniquement, ou par la méthode dont vous l'avez configuré précedement."
-#fi
-#
-#echo ""
-#
-##StrictModes yes
-#
-#read -p "Est-ce que vous souhaitez activer le modes sctrict de SSH ? (Y/n) " STRICT_MODES
-#
-#while [ ! -z $STRICT_MODES ] && [[ ! $STRICT_MODES =~ ^[yYnN]$ ]]; do
-#    read -p "Est-ce que vous souhaitez activer le modes sctrict de SSH ? (Y/n) " STRICT_MODES
-#done
-#
-#if [ -z $STRICT_MODES ] || [ $STRICT_MODES == y ] || [ $STRICT_MODES == Y ]
-#then
-#    sed -i 's/^#StrictModes .*/StrictModes yes/g' /etc/ssh/sshd_config
-#    sed -i 's/^StrictModes .*/StrictModes yes/g' /etc/ssh/sshd_config
-#    echo "Le mode SSH strict à été activé."
-#else
-#    sed -i 's/^#StrictModes .*/StrictModes no/g' /etc/ssh/sshd_config
-#    echo "Votre choix est resté par défaut si vous l'aviez configuré, sinon il à été déactivé."
-#fi
-#
+echo ""
+
+CONNEXION_TIME=$(awk '/^LoginGraceTime/ {print $0}' /etc/ssh/sshd_config | grep -Eo "[0-9]*")
+
+if [ $CONNEXION_TIME -ne "30" ]; then
+    sed -i -E "s/^LoginGraceTime.*/LoginGraceTime 30/" /etc/ssh/sshd_config
+    sed -i -E "s/^#LoginGraceTime.*/LoginGraceTime 30/" /etc/ssh/sshd_config
+else
+    echo "Temps de connexion déjà configuré à 30 secondes !"
+fi
+
+echo ""
+
+#PermitRootLogin
+
+ROOT_ACCESS=$(awk '/^PermitRootLogin/ {print $0}' /etc/ssh/sshd_config | grep -Eo "[a-z]*-[a-z]*")
+
+if [ $ROOT_ACCESS != "no" ]; then
+    sed -i "s/^#PermitRootLogin.*/PermitRootLogin no/g" /etc/ssh/sshd_config
+    echo "L'accès au compte root par SSH est maintenant interdit !"
+else
+    echo "L'accès au compte root par SSH est déjà interdit !"
+fi
+
+echo ""
+
+#StrictModes
+
+STRICT_MODES=$(awk '/^StrictModes/ {print $0}' /etc/ssh/sshd_config | grep -Eo " [a-z]*")
+
+if [ $STRICT_MODES != " yes" ]
+then
+    sed -i 's/^StrictModes .*/StrictModes yes/g' /etc/ssh/sshd_config
+    sed -i 's/^#StrictModes .*/StrictModes yes/g' /etc/ssh/sshd_config
+    echo "Le mode SSH strict à été activé !"
+else
+    echo "Le mode SSH strict est déjà activé !"
+fi
+
 #echo ""
 #
 ##MaxAuthTries
@@ -304,12 +263,14 @@ fi
 #    read -p "Est-ce que vous souhaitez authoriser l'accès distant pour les utilisateur avec les mots de passe vide "
 #done
 
-echo ""
+#echo ""
+
+# Redémarrage des services ssh
 
 systemctl daemon-reload
 systemctl restart ssh
 
-echo ""
+#echo ""
 
 systemctl status ssh
 
@@ -328,22 +289,48 @@ else
     apt install fail2ban -y
 fi
 
+sudo systemctl enable fail2ban
+sudo systemctl start fail2ban
+
 # Configuration de fail2ban pour les paramètres sshd
 
+# Configuration du firewall
+
+dpkg -s nftables &> /dev/null
+
+if [[ $? -eq 0 ]]
+then
+    echo "Nftables est déjà présent !"
+else
+    apt update
+    apt install nftables -y
+fi
 
 # Installation et configuration unattended-upgrades
 
-apt update
-apt upgrade -y
+dpkg -s unattended-upgrades &> /dev/null
+
+if [[ $? -eq 0 ]]
+then
+    echo "Unattended-upgrades est déjà présent !"
+else
+    apt update
+    apt install unattended-upgrades -y
+fi
+
+sudo cp /etc/apt/apt.conf.d/50unattended-upgrades /etc/apt/apt.conf.d/50unattended-upgrades.bak
+
+
 
 # Mise des informations dans un fichier
 
+hostname=$HOSTNAME
 date_file=$(date '+%Y-%m-%d_%H:%M:%S')
-nom_fichier="informations_configuration_$date_file.txt"
+nom_fichier="informations_configuration_$hostname_$date_file.txt"
 touch $nom_fichier
 
 # Nom de machine : NOM_MACHINE=$HOSTNAME
-echo "Nom de la machine : $HOSTNAME" >> test.txt
-echo "Date de modification :" $(date) >> test.txt
-echo "Adresse IP de la machine : $IP_ADDRESS_MACHINE" >> test.txt
+echo "Nom de la machine : $HOSTNAME" >> $nom_fichier
+echo "Date de modification :" $(date) >> $nom_fichier
+echo "Adresse IP de la machine : $IP_ADDRESS_MACHINE" >> $nom_fichier
 # echo "$EXTRAIT_PORT"
