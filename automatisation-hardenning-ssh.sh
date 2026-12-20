@@ -6,19 +6,19 @@ then
     exit 1
 fi
 
-echo "Vous entrez dans la configuraton automatique des paramètres de ssh."
-read -p "Êtes vous sûr de vouloir modifier les paramètres ssh ? (y/N) " REPONSE_CONF
+#echo "Vous entrez dans la configuraton automatique des paramètres de ssh."
+#read -p "Êtes vous sûr de vouloir modifier les paramètres ssh ? (y/N) " REPONSE_CONF
 
-while [ ! -z $REPONSE_CONF ] && { [ $REPONSE_CONF != y ] && [ $REPONSE_CONF != Y ] && [ $REPONSE_CONF != n ] && [ $REPONSE_CONF != N ]; } do
-    read -p "Êtes vous sûr de vouloir modifier les paramètres ssh ? (y/N) " REPONSE_CONF
-done
+#while [ ! -z $REPONSE_CONF ] && { [ $REPONSE_CONF != y ] && [ $REPONSE_CONF != Y ] && [ $REPONSE_CONF != n ] && [ $REPONSE_CONF != N ]; } do
+#    read -p "Êtes vous sûr de vouloir modifier les paramètres ssh ? (y/N) " REPONSE_CONF
+#done
 
-if [ ! -z $REPONSE_CONF ] && { [ $REPONSE_CONF == y ] || [ $REPONSE_CONF == Y ]; } then
-    echo "Le programme ce lance."
-else
-    echo "Arrêt du programme"
-    exit
-fi
+#if [ ! -z $REPONSE_CONF ] && { [ $REPONSE_CONF == y ] || [ $REPONSE_CONF == Y ]; } then
+#    echo "Le programme ce lance."
+#else
+#    echo "Arrêt du programme"
+#    exit
+#fi
 
 # Vérification de la présence du fichier sshd_config
 
@@ -28,8 +28,9 @@ if [ $? -eq 0 ];
 then
     echo "Le fichier sshd_config est bien présent."
 else
-    echo "Vous n'avez pas de fichier sshd_config sur votre machine ! Vérifier dans le répertoire /etc/ssh/"
-    exit 1
+    echo "Vous n'avez pas de fichier sshd_config sur votre machine ! l'installation est en cours !"
+    apt purge openssh-server
+    apt install openssh-server
 fi
 
 # Vérification de la présence de sed
@@ -64,7 +65,7 @@ apt upgrade -y
 
 echo ""
 
-PORT_NUMBER=$(awk '/^Port/ {print $0}' /etc/ssh/sshd_config | grep -Eo "[0-9]+")
+PORT_NUMBER=$(awk '/^#?Port/ {print $0}' /etc/ssh/sshd_config | grep -Eo "[0-9]+")
 
 if [ -z $PORT_NUMBER ] || [ $PORT_NUMBER -lt 1000 ] || [ $PORT_NUMBER -gt 65000 ]
 then
@@ -80,18 +81,23 @@ then
 
     sed -i "s/^#\?Port [0-9]*/Port $CHANGE_PORT_NUMBER/" /etc/ssh/sshd_config
 else
+    sed -i "s/^#Port .*/Port $PORT_NUMBER/" /etc/ssh/sshd_config
     echo "Le port n'a pas changé et est égal à $PORT_NUMBER"
 fi
 
 echo ""
 
-IP_SSH_CONFIG=$(awk '/^ListenAddress/ {print $0}' /etc/ssh/sshd_config | grep -Eo "[0-9]*\.[0-9]*\.[0-9]*\.[0-9]*")
+# IP
+
+IP_SSH_CONFIG=$(awk '/^#?ListenAddress/ {print $0}' /etc/ssh/sshd_config | grep -Eo "[0-9]*\.[0-9]*\.[0-9]*\.[0-9]*")
 IP_ADDRESS_MACHINE=$(ip route get 1.1.1.1 | awk '{for(i=1;i<=NF;i++) if($i=="src") print $(i+1)}')
 
 if [ -z $IP_SSH_CONFIG ] || [[ $IP_SSH_CONFIG != $IP_ADDRESS_MACHINE ]]; then
     echo "Changement de l'adresse IP vers : $IP_ADDRESS_MACHINE"
     sed -i "s/^#\?ListenAddress [0-9]*\.[0-9]*\.[0-9]*\.[0-9]*$/ListenAddress $IP_ADDRESS_MACHINE/" /etc/ssh/sshd_config
+    sed -i "s/^#\?ListenAddress $/ListenAddress $IP_ADDRESS_MACHINE/" /etc/ssh/sshd_config
 else
+    sed -i "s/^#ListenAddress [0-9]*\.[0-9]*\.[0-9]*\.[0-9]*$/ListenAddress $IP_ADDRESS_MACHINE/" /etc/ssh/sshd_config
     echo "L'adresse IP utilisé reste la même : $IP_ADDRESS_MACHINE"
 fi
 
@@ -99,9 +105,9 @@ echo ""
 
 # Protocol
 
-Protocol=$(awk '/^#?Protocol/ {print $0}' /etc/ssh/sshd_config | grep -Eo "[0-9]*")
+Protocol=$(awk '/^Protocol/ {print $0}' /etc/ssh/sshd_config | grep -Eo "[0-9]*")
 
-if [ $Protocol ] || [[ $Protocol -ne "2" ]]; then
+if [[ $Protocol -ne "2" ]]; then
     if ! grep -E 'Protocol[[:space:]]*[0-9]+([.][0-9]+)?' /etc/ssh/sshd_config; then
         sed -i '/^[[:space:]]*#\?ListenAddress[[:space:]].*[0-9a-fA-F:]*:[0-9a-fA-F:]*[[:space:]]*$/a\Protocol 2' /etc/ssh/sshd_config
     else
@@ -114,12 +120,29 @@ fi
 
 echo ""
 
-CONNEXION_TIME=$(awk '/^LoginGraceTime/ {print $0}' /etc/ssh/sshd_config | grep -Eo "[0-9]*")
+#LogLevel
+
+LogLevel=$(awk '/^#?LogLevel/ {print $0}' /etc/ssh/sshd_config | grep -Eo " [a-zA-Z]*")
+
+if [[ $LogLevel != " VERBOSE" ]]; then
+    sed -i "s/^#\?LogLevel .*/LogLevel VERBOSE/" /etc/ssh/sshd_config
+    echo "Le niveau de log SSH est maintenant sur VERBOSE !"
+else
+    sed -i "s/^#LogLevel VERBOSE/LogLevel VERBOSE/" /etc/ssh/sshd_config
+    echo "Le niveau de log SSH est déjà sur VERBOSE !"
+fi
+
+echo ""
+
+# LoginGraceTime
+
+CONNEXION_TIME=$(awk '/^#?LoginGraceTime/ {print $0}' /etc/ssh/sshd_config | grep -Eo "[0-9]*")
 
 if [[ $CONNEXION_TIME -ne "30" ]]; then
     sed -i "s/^#\?LoginGraceTime.*/LoginGraceTime 30/" /etc/ssh/sshd_config
     echo "Temps de connexion fixé à 30 secondes !"
 else
+    sed -i "s/^#LoginGraceTime 30/LoginGraceTime 30/" /etc/ssh/sshd_config
     echo "Temps de connexion déjà configuré à 30 secondes !"
 fi
 
@@ -133,6 +156,7 @@ if [[ $ROOT_ACCESS != "no" ]]; then
     sed -i "s/^#\?PermitRootLogin.*/PermitRootLogin no/g" /etc/ssh/sshd_config
     echo "L'accès au compte root par SSH est maintenant interdit !"
 else
+    sed -i "s/^#PermitRootLogin no/PermitRootLogin no/g" /etc/ssh/sshd_config
     echo "L'accès au compte root par SSH est déjà interdit !"
 fi
 
@@ -140,13 +164,14 @@ echo ""
 
 #StrictModes
 
-STRICT_MODES=$(awk '/^StrictModes/ {print $0}' /etc/ssh/sshd_config | grep -Eo " [a-z]*")
+STRICT_MODES=$(awk '/^#?StrictModes/ {print $0}' /etc/ssh/sshd_config | grep -Eo " [a-z]*")
 
 if [[ $STRICT_MODES != " yes" ]]
 then
     sed -i "s/^#\?StrictModes .*/StrictModes yes/g" /etc/ssh/sshd_config
     echo "Le mode SSH strict à été activé !"
 else
+    sed -i "s/^#StrictModes yes/StrictModes yes/g" /etc/ssh/sshd_config
     echo "Le mode SSH strict est déjà activé !"
 fi
 
@@ -161,6 +186,7 @@ then
     sed -i "s/^#\?MaxAuthTries .*/MaxAuthTries 3/" /etc/ssh/sshd_config
     echo "Le nombre maximum de tentative de connexion est maintenant de 3 !"
 else
+    sed -i "s/^#MaxAuthTries 3/MaxAuthTries 3/" /etc/ssh/sshd_config
     echo "Le nombre maximum de tentative de connexion est déjà de 3 !"
 fi
 
@@ -175,6 +201,7 @@ then
     sed -i "s/^#\?MaxSessions .*/MaxSessions 2/" /etc/ssh/sshd_config
     echo "Le nombre maximum de sessions est maintenant de 2 !"
 else
+    sed -i "s/^#MaxSessions 2/MaxSessions 2/" /etc/ssh/sshd_config
     echo "Le nombre maximum de sessions est déjà de 2 !"
 fi
 
@@ -204,30 +231,153 @@ fi
 
 echo ""
 
+#PubkeyAuthentication
+
+PubkeyAuthentication=$(awk '/^#?PubkeyAuthentication/ {print $0}' /etc/ssh/sshd_config | grep -Eo " [a-z]*")
+
+if [[ $PubkeyAuthentication != " yes" ]]
+then
+    sed -i "s/^#\?PubkeyAuthentication .*/PubkeyAuthentication yes/g" /etc/ssh/sshd_config
+    echo "Le mode SSH strict à été activé !"
+else
+    sed -i "s/^#PubkeyAuthentication yes/PubkeyAuthentication yes/g" /etc/ssh/sshd_config
+    echo "Le mode SSH strict est déjà activé !"
+fi
+
+echo ""
+
 #PermitEmptyPasswords
 
-echo "ATTENTION : autoriser l'accès par mot de passe vide représente un risque de sécurité majeur si le site est acessible depuis internet ! "
-#if [ -z $PermitEmptyPasswords ] || [ $PermitEmptyPasswords == y ] || [ $PermitEmptyPasswords == Y ]
-#then
-#    sed -i "s/#PasswordAuthentication .*/PasswordAuthentication yes/" /etc/ssh/sshd_config
-#    sed -i "s/PasswordAuthentication .*/PasswordAuthentication yes/" /etc/ssh/sshd_config
-#    echo "Le choix d'authentification par mot de passe vide à été à été déactivé."
-#else
-#    sed -i "s/#PasswordAuthentication .*/PasswordAuthentication yes/" /etc/ssh/sshd_config
-#    sed -i "s/PasswordAuthentication .*/PasswordAuthentication yes/" /etc/ssh/sshd_config
-#    echo "L'authentification par mot de passe vide à été à été activé."
-#fi
+PermitEmptyPasswords=$(awk '/^#?PermitEmptyPasswords/ {print $0}' /etc/ssh/sshd_config | grep -Eo " [a-zA-Z]*")
 
-#echo ""
+if [[ $PermitEmptyPasswords -ne " no" ]]
+then
+    sed -i "s/#\?PermitEmptyPasswords .*/PermitEmptyPasswords no/" /etc/ssh/sshd_config
+    echo "Le choix d'authentification par mot de passe vide à été à été déactivé."
+else
+    sed -i "s/#PermitEmptyPasswords no/PermitEmptyPasswords no/" /etc/ssh/sshd_config
+    echo "L'authentification par mot de passe vide à été à été activé."
+fi
+
+echo ""
 
 #AllowAgentForwarding
-#
-#read -p ""
-#
-#while [ ! -z $ ] && [[ ! $ =~ ^[yYnN]$ ]]
-#do
-#    read -p "Est-ce que vous souhaitez authoriser l'accès distant pour les utilisateur avec les mots de passe vide "
-#done
+
+AllowAgentForwarding=$(awk '/^#?AllowAgentForwarding/ {print $0}' /etc/ssh/sshd_config | grep -Eo " [a-z]*")
+
+if [[ $AllowAgentForwarding != " no" ]]
+then
+    sed -i "s/^#\?AllowAgentForwarding .*/AllowAgentForwarding no/" /etc/ssh/sshd_config
+    echo "L'option AllowAgentForwarding à été déactivé."
+else
+    sed -i "s/^#AllowAgentForwarding no/AllowAgentForwarding no/" /etc/ssh/sshd_config
+    echo "L'option AllowAgentForwarding est déjà déactivé."
+fi
+
+echo ""
+
+#AllowTcpForwarding
+
+AllowTcpForwarding=$(awk '/^#?AllowTcpForwarding/ {print $0}' /etc/ssh/sshd_config | grep -Eo " [a-z]*")
+
+if [ $AllowTcpForwarding != " no" ]
+then
+    sed -i "s/^#\?AllowTcpForwarding .*/AllowTcpForwarding no/" /etc/ssh/sshd_config
+    echo "L'option AllowTcpForwarding à été déactivé."
+else
+    sed -i "s/^#AllowTcpForwarding no/AllowTcpForwarding no/" /etc/ssh/sshd_config
+    echo "L'option AllowTcpForwarding est déjà déactivé."
+fi
+
+echo ""
+
+#X11Forwarding
+
+X11Forwarding=$(awk '/^#?X11Forwarding/ {print $0}' /etc/ssh/sshd_config | grep -Eo " [a-z]*")
+
+if [ $X11Forwarding != " no" ]
+then
+    sed -i "s/^#\?X11Forwarding .*/X11Forwarding no/" /etc/ssh/sshd_config
+    echo "L'option X11Forwarding à été déactivé."
+else
+    sed -i "s/^#X11Forwarding no/X11Forwarding no/" /etc/ssh/sshd_config
+    echo "L'option X11Forwarding est déjà déactivé."
+fi
+
+echo ""
+
+#TCPKeepAlive
+
+TCPKeepAlive=$(awk '/^#?TCPKeepAlive/ {print $0}' /etc/ssh/sshd_config | grep -Eo " [a-z]*")
+
+if [ $TCPKeepAlive != " no" ]
+then
+    sed -i "s/^#\?TCPKeepAlive .*/TCPKeepAlive no/" /etc/ssh/sshd_config
+    echo "L'option TCPKeepAlive à été déactivé."
+else
+    sed -i "s/^#TCPKeepAlive no/TCPKeepAlive no/" /etc/ssh/sshd_config
+    echo "L'option TCPKeepAlive est déjà déactivé."
+fi
+
+echo ""
+
+#ClientAliveInterval
+
+ClientAliveInterval=$(awk '/^#?ClientAliveInterval/ {print $0}' /etc/ssh/sshd_config | grep -Eo "[0-9]*")
+
+if [ $ClientAliveInterval -ne "150" ]
+then
+    sed -i "s/^#\?ClientAliveInterval .*/ClientAliveInterval 150/" /etc/ssh/sshd_config
+    echo "L'intervalle après laquel le serveur SSH envoie un message de maintien est maintenant de 150 secondes !"
+else
+    sed -i "s/^#ClientAliveInterval 150/ClientAliveInterval 150/" /etc/ssh/sshd_config
+    echo "L'intervalle après laquel le serveur SSH envoie un message de maintien est déjà de 150 secondes !"
+fi
+
+echo ""
+
+#ClientAliveCountMax
+
+ClientAliveCountMax=$(awk '/^#?ClientAliveCountMax/ {print $0}' /etc/ssh/sshd_config | grep -Eo "[0-9]*")
+
+if [ $ClientAliveCountMax -ne "2" ]
+then
+    sed -i "s/^#\?ClientAliveCountMax .*/ClientAliveCountMax 2/" /etc/ssh/sshd_config
+    echo "Le nombre maximum de messages de maintient de vie de connexion ssh est maintenant de 2 !"
+else
+    sed -i "s/^#ClientAliveCountMax 2/ClientAliveCountMax 2/" /etc/ssh/sshd_config
+    echo "Le nombre maximum de messages de maintient de vie de connexion ssh est déjà de 2 !"
+fi
+
+echo ""
+
+#MaxStartups
+
+MaxStartups=$(awk '/^#?MaxStartups/ {print $0}' /etc/ssh/sshd_config | grep -Eo "[0-9]+:[0-9]+:[0-9]+")
+
+if [[ $MaxStartups != "10:30:60" ]]
+then
+    sed -i "s/^#\?MaxStartups .*/MaxStartups 10:30:60/" /etc/ssh/sshd_config
+    echo "La limite de connexions simultanées non authentifiée à été fixé à 10:30:60 !"
+else
+    sed -i "s/^#MaxStartups 10:30:60/MaxStartups 10:30:60/" /etc/ssh/sshd_config
+    echo "La limite de connexions simultanées non authentifiée est déjà à 10:30:60 !"
+fi
+
+echo ""
+
+#PermitTunnel
+
+PermitTunnel=$(awk '/^#?PermitTunnel/ {print $0}' /etc/ssh/sshd_config | grep -Eo " [a-z]*")
+
+if [ $PermitTunnel != " no" ]
+then
+    sed -i "s/^#\?PermitTunnel .*/PermitTunnel no/" /etc/ssh/sshd_config
+    echo "L'option PermitTunnel à été déactivé."
+else
+    sed -i "s/^#PermitTunnel no/PermitTunnel no/" /etc/ssh/sshd_config
+    echo "L'option PermitTunnel est déjà déactivé."
+fi
 
 #echo ""
 
@@ -257,6 +407,10 @@ fi
 
 sudo systemctl enable fail2ban
 sudo systemctl start fail2ban
+
+# Si fichier conf n'existe pas dans jail.d/ alors créer le fichier sinon le modifier
+# dans le fichier : enabled, port logpath, backend, bantime, maxretry
+# Configurer pour que ça bloque avec nftables
 
 # Configuration de fail2ban pour les paramètres sshd
 
