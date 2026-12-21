@@ -6,20 +6,6 @@ then
     exit 1
 fi
 
-#echo "Vous entrez dans la configuraton automatique des paramètres de ssh."
-#read -p "Êtes vous sûr de vouloir modifier les paramètres ssh ? (y/N) " REPONSE_CONF
-
-#while [ ! -z $REPONSE_CONF ] && { [ $REPONSE_CONF != y ] && [ $REPONSE_CONF != Y ] && [ $REPONSE_CONF != n ] && [ $REPONSE_CONF != N ]; } do
-#    read -p "Êtes vous sûr de vouloir modifier les paramètres ssh ? (y/N) " REPONSE_CONF
-#done
-
-#if [ ! -z $REPONSE_CONF ] && { [ $REPONSE_CONF == y ] || [ $REPONSE_CONF == Y ]; } then
-#    echo "Le programme ce lance."
-#else
-#    echo "Arrêt du programme"
-#    exit
-#fi
-
 # Vérification de la présence du fichier sshd_config
 
 test -f /etc/ssh/sshd_config
@@ -43,7 +29,7 @@ else
     echo "Le packet sed n'est pas installé !"
     echo "Installation du packet sed"
 
-    sudo apt update
+    apt update
     apt install sed -y
 fi
 
@@ -53,9 +39,22 @@ test -f /etc/ssh/sshd_config.bak
 
 if [ $? -eq 0 ]
 then
-    echo "Fichier backup présent"
+    echo "Le fichier backup du fichier de base ssd_config est présent !"
 else
     cp /etc/ssh/sshd_config /etc/ssh/sshd_config.bak
+    echo ""
+fi
+
+test -f /etc/ssh/sshd_config.d/config.conf.bak
+
+echo ""
+
+if [ $? -eq 0 ]
+then
+    echo "Fichier config.conf présent ! Remplacement à le place de sshd_config"
+    cp /etc/ssh/sshd_config.d/config.conf /etc/ssh/sshd_config
+else
+    echo "Fichier config.conf non présent !"
 fi
 
 echo ""
@@ -379,6 +378,18 @@ else
     echo "L'option PermitTunnel est déjà déactivé."
 fi
 
+# Configuration terminé, copie dans sshd_config.d pour éviter les suppréssions lors des mises à jour
+
+cp /etc/ssh/sshd_config /etc/ssh/sshd_config.d/config.conf
+
+sed -i '/^#/d' /etc/ssh/sshd_config.d/config.conf
+sed -i '/^$/d' /etc/ssh/sshd_config.d/config.conf
+sed -i '/^Include \/etc\/ssh\/sshd_config\.d\/.*\.conf$/d' /etc/ssh/sshd_config.d/config.conf
+sed -i '/^AcceptEnv LANG LC_\* COLORTERM NO_COLOR$/d' /etc/ssh/sshd_config.d/config.conf
+sed -i '/^Subsystem[[:space:]]\+sftp[[:space:]]\+\/usr\/lib\/openssh\/sftp-server$/d' /etc/ssh/sshd_config.d/config.conf
+
+cp /etc/ssh/sshd_config.bak /etc/ssh/sshd_config
+
 #echo ""
 
 # Redémarrage des services ssh
@@ -386,7 +397,7 @@ fi
 systemctl daemon-reload
 systemctl restart ssh
 
-#echo ""
+echo ""
 
 systemctl status ssh
 
@@ -394,7 +405,7 @@ echo ""
 echo "Les paramètres ont bien été appliqué !"
 echo ""
 
-echo "Installation de Fail2ban pour les attaques Brute Force"
+echo "Installation de Fail2ban pour les attaques Brute Force !"
 
 dpkg -s fail2ban &> /dev/null
 
@@ -405,14 +416,37 @@ else
     apt install fail2ban -y
 fi
 
-sudo systemctl enable fail2ban
-sudo systemctl start fail2ban
+systemctl enable --now fail2ban
 
 # Si fichier conf n'existe pas dans jail.d/ alors créer le fichier sinon le modifier
-# dans le fichier : enabled, port logpath, backend, bantime, maxretry
+# dans le fichier : enabled, bantime, maxretry, port, filter, backend, findtime
 # Configurer pour que ça bloque avec nftables
 
+test -f /etc/fail2ban/jail.d/sshd.conf
+
+if [ $? == 0 ]
+then
+    echo "Le fichier jail sshd est déjà présent !"
+else
+    touch /etc/fail2ban/jail.d/sshd.conf
+    echo "le fichier jail sshd à été créé !"
+fi
+
 # Configuration de fail2ban pour les paramètres sshd
+
+echo "# Jail SSH" > /etc/fail2ban/jail.d/sshd.conf
+echo "[ssh]" >> /etc/fail2ban/jail.d/sshd.conf
+echo "enabled = true" >> /etc/fail2ban/jail.d/sshd.conf
+echo "bantime = 24h" >> /etc/fail2ban/jail.d/sshd.conf
+echo "maxretry = 3" >> /etc/fail2ban/jail.d/sshd.conf
+echo "port    = 54821" >> /etc/fail2ban/jail.d/sshd.conf
+echo "filter  = sshd" >> /etc/fail2ban/jail.d/sshd.conf
+echo "backend = systemd" >> /etc/fail2ban/jail.d/sshd.conf
+echo "findtime = 1h" >> /etc/fail2ban/jail.d/sshd.conf
+echo "banaction = nftables" >> /etc/fail2ban/jail.d/sshd.conf
+echo "banaction_allports = nftables[type=allports]" >> /etc/fail2ban/jail.d/sshd.conf
+
+systemctl restart fail2ban
 
 # Configuration du firewall
 
@@ -438,7 +472,19 @@ else
     apt install unattended-upgrades -y
 fi
 
-sudo cp /etc/apt/apt.conf.d/50unattended-upgrades /etc/apt/apt.conf.d/50unattended-upgrades.bak
+echo ""
+
+# Backup du fichier 50unattended-upgrades
+
+test -f /etc/apt/apt.conf.d/50unattended-upgrades.bak
+
+if [ $? -eq 0 ];
+then
+    echo "Le fichier backup 50unattended-upgrades est déjà présent !"
+else
+    echo "La backup du fichier 50unattended-upgrades à été créé !"
+    cp /etc/apt/apt.conf.d/50unattended-upgrades /etc/apt/apt.conf.d/50unattended-upgrades.bak
+fi
 
 # Mise des informations dans un fichier
 
